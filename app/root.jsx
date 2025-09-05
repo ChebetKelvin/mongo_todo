@@ -1,13 +1,18 @@
 import {
+  data,
   isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLoaderData,
 } from "react-router";
 
 import "./app.css";
+import { Toaster, toast } from "react-hot-toast";
+import { getSession, commitSession } from "./.server/session";
+import { useEffect } from "react";
 
 export const links = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -22,7 +27,41 @@ export const links = () => [
   },
 ];
 
+export async function loader({ request }) {
+  let session = await getSession(request.headers.get("Cookie"));
+  let toastMessage = session.get("toastMessage");
+
+  return data(
+    { toastMessage },
+    {
+      headers: {
+        "Set-Cookie": await commitSession(session),
+      },
+    }
+  );
+}
+
 export function Layout({ children }) {
+  let { toastMessage } = useLoaderData();
+
+  useEffect(() => {
+    if (!toastMessage) {
+      return;
+    }
+    const { message, type } = toastMessage;
+
+    switch (type) {
+      case "success":
+        toast.success(message);
+        break;
+      case "error":
+        toast.error(message);
+        break;
+      default:
+        throw new Error(`${type} is not handled`);
+    }
+  }, [toastMessage]);
+
   return (
     <html lang="en">
       <head>
@@ -33,6 +72,7 @@ export function Layout({ children }) {
       </head>
       <body>
         {children}
+        <Toaster />
         <ScrollRestoration />
         <Scripts />
       </body>
